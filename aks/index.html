@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SQLi Sandbox Local Lab</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/sql-wasm.js"></script>
+    <style>
+        :root {
+            --bg-color: #0d0e15;
+            --card-bg: #161925;
+            --primary: #8a2be2;
+            --primary-glow: rgba(138, 43, 226, 0.5);
+            --accent: #00ffff;
+            --text: #f0f3f9;
+            --text-muted: #6c7a9c;
+            --error: #ff4a5a;
+            --success: #39ff14;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        body::before {
+            content: "";
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), linear-gradient(90deg, rgba(255, 0, 0, 0.05), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.05));
+            background-size: 100% 4px, 6px 100%;
+            z-index: -1;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 450px;
+            padding: 20px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+            padding: 40px 30px;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.5), 0 0 15px var(--primary-glow);
+        }
+
+        h2 {
+            text-align: center;
+            margin: 0 0 10px 0;
+            font-size: 28px;
+            letter-spacing: 1px;
+            background: linear-gradient(45deg, var(--accent), var(--primary));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .subtitle {
+            text-align: center;
+            color: var(--text-muted);
+            font-size: 13px;
+            margin-bottom: 30px;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--text-muted);
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 14px 16px;
+            background: rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 8px;
+            color: #fff;
+            font-size: 15px;
+            box-sizing: border-box;
+            transition: all 0.3s;
+        }
+
+        .input-group input:focus {
+            outline: none;
+            border-color: var(--accent);
+            box-shadow: 0 0 10px rgba(0, 255, 255, 0.2);
+        }
+
+        button {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, var(--primary), #6a1b9a);
+            border: none;
+            color: white;
+            font-size: 16px;
+            font-weight: bold;
+            border-radius: 8px;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(138, 43, 226, 0.4);
+        }
+
+        button:hover {
+            background: linear-gradient(135deg, #9c4dcc, var(--primary));
+            box-shadow: 0 6px 20px rgba(138, 43, 226, 0.6);
+        }
+
+        .terminal-box {
+            margin-top: 25px;
+            padding: 15px;
+            border-radius: 8px;
+            background: #05070f;
+            border-left: 4px solid #333;
+            font-family: 'Courier New', Courier, monospace;
+            font-size: 13px;
+            word-break: break-all;
+        }
+
+        .terminal-box.loading { border-left-color: var(--text-muted); color: var(--text-muted); }
+        .terminal-box.success { border-left-color: var(--success); color: var(--success); }
+        .terminal-box.error { border-left-color: var(--error); color: var(--error); }
+
+        .query-preview {
+            margin-top: 20px;
+            font-size: 11px;
+            color: var(--text-muted);
+            text-align: center;
+            font-family: monospace;
+            background: rgba(0,0,0,0.2);
+            padding: 10px;
+            border-radius: 4px;
+            border: 1px solid rgba(255,255,255,0.02);
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="card">
+        <h2>SQLi LAB (CLIENT)</h2>
+        <div class="subtitle">Banco rodando direto no seu navegador via WebAssembly</div>
+        
+        <form id="loginForm">
+            <div class="input-group">
+                <label for="username">Usuário</label>
+                <input type="text" id="username" placeholder="Ex: admin ou payload" required autocomplete="off">
+            </div>
+            
+            <div class="input-group">
+                <label for="password">Senha</label>
+                <input type="password" id="password" placeholder="••••••••">
+            </div>
+            
+            <button type="submit" id="btnSubmit">Executar Injection</button>
+        </form>
+
+        <div class="query-preview">
+            <strong>Query Gerada:</strong><br>
+            <span id="queryLive" style="color: var(--accent);">SELECT * FROM users WHERE username = '' AND password = ''</span>
+        </div>
+
+        <div id="terminal" class="terminal-box loading">> Inicializando banco de dados na memória...</div>
+    </div>
+</div>
+
+<script>
+    let db = null;
+
+    const usernameInput = document.getElementById('username');
+    const passwordInput = document.getElementById('password');
+    const queryLive = document.getElementById('queryLive');
+    const terminal = document.getElementById('terminal');
+    const form = document.getElementById('loginForm');
+
+    // 1. Inicializa o Banco SQLite Virtual na memória
+    async function initDatabase() {
+        try {
+            const config = { locateFile: filename => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.8.0/${filename}` };
+            const SQL = await initSqlJs(config);
+            db = new SQL.Database();
+            
+            // Cria a tabela de testes
+            db.run(`
+                CREATE TABLE users (
+                    id INTEGER PRIMARY KEY,
+                    username TEXT,
+                    password TEXT,
+                    secret_flag TEXT
+                );
+            `);
+            
+            // Insere os dados sensíveis
+            db.run("INSERT INTO users VALUES (1, 'admin', 'SenhaSuperUltraSecreta99!', 'FLAG{NATIVE_JS_SQLI_PWNED}');");
+            db.run("INSERT INTO users VALUES (2, 'user_comum', '123456', 'FLAG{aqui_nao_tem_nada}');");
+
+            terminal.className = "terminal-box";
+            terminal.innerHTML = "[+] Banco SQLite pronto! Tente quebrar a autenticação.";
+        } catch (err) {
+            terminal.className = "terminal-box error";
+            terminal.innerHTML = "[-] Erro ao carregar o WebAssembly do SQLite: " + err;
+        }
+    }
+
+    // 2. Atualiza a Query na tela em tempo real
+    function updateQueryPreview() {
+        const user = usernameInput.value || '';
+        const pass = passwordInput.value || '';
+        queryLive.innerText = `SELECT * FROM users WHERE username = '${user}' AND password = '${pass}'`;
+    }
+
+    usernameInput.addEventListener('input', updateQueryPreview);
+    passwordInput.addEventListener('input', updateQueryPreview);
+
+    // 3. Processa o Login simulando a falha de segurança
+    form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (!db) return;
+
+        const user = usernameInput.value;
+        const pass = passwordInput.value;
+
+        // A vulnerabilidade clássica: concatenação direta dos valores na string!
+        const queryVulneravel = `SELECT * FROM users WHERE username = '${user}' AND password = '${pass}'`;
+
+        try {
+            // Executa a query vulnerável direto no motor SQLite virtual
+            const res = db.exec(queryVulneravel);
+            
+            terminal.className = "terminal-box";
+            
+            if (res.length > 0 && res[0].values.length > 0) {
+                // Se retornou linhas, o login funcionou!
+                const userData = res[0].values[0]; 
+                terminal.classList.add('success');
+                terminal.innerHTML = `[+] BYPASS DETECTADO!<br><br>` +
+                                     `<b>Usuário Logado:</b> ${userData[1]}<br>` +
+                                     `<b>Flag Secreta:</b> <span style="color:#fff">${userData[3]}</span>`;
+            } else {
+                // Query executou mas não achou registro compatível
+                terminal.classList.add('error');
+                terminal.innerHTML = "[-] Falha de Autenticação: Usuário ou senha incorretos para essa query.";
+            }
+        } catch (error) {
+            // Se o payload quebrar a sintaxe (ex: colocar uma aspa avulsa), o SQLite joga o erro real aqui
+            terminal.className = "terminal-box error";
+            terminal.innerHTML = `[!] ERRO DE SINTAXE DO BANCO:<br><br>${error.message}`;
+        }
+    });
+
+    // Inicia o lab assim que abrir a página
+    initDatabase();
+</script>
+
+</body>
+</html>
